@@ -1,0 +1,7 @@
+.welcomed
+__pycache__/
+*.pyc
+docs/architecture/
+TODOS.md
+.env*
+*.zip

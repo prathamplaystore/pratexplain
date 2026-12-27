@@ -1,0 +1,14 @@
+{
+  "name": "prathamplaystore-pratexplain",
+  "description": "pratexplain — local HTML architecture reports for PMs.",
+  "owner": {
+    "name": "prathamplaystore"
+  },
+  "plugins": [
+    {
+      "name": "pratexplain",
+      "source": "./",
+      "description": "Turns a codebase or PRD into one self-contained local HTML architecture report for a PM."
+    }
+  ]
+}

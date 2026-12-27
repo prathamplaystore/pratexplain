@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{System name}} Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<!--
+  PRAT-EXPLAINER TEMPLATE
+  An "as-built" map of a system or setup: every part as a card, placed inside the boundary
+  it runs in, with honest status, where it lives, when it runs, and how it differs from stock.
+
+  FILL RULES
+  1. Every card = one component. Fields: type label, status chip, name, 1–3 sentences
+     with concrete numbers (ports, limits, timeouts, versions), and a `where` line
+     (file path, config key, or command). No `where` = mark the card "inferred".
+  2. Status chips, used honestly:
+       live    running and verified (you saw it work)
+       partly  running, not fully verified
+       off     switched off on purpose (say why)
+       coming  planned, later build step. Card class "t coming" (dashed purple) in ANY zone,
+               with `where` pointing to the PRD section it came from.
+  3. Zones are nested by where things RUN, outermost = outside the machine/network.
+     The outside zone header must say what crossing it means ("anything here leaves the PC").
+  4. Lanes: one lane per TRIGGER (user action, schedule, user-created automation, webhook…).
+     Each step is typed: hook / tool / cmd / script / step.
+     Optional "why" badge: by design (needed regardless) or workaround (compensates for a
+     specific limitation; name it, e.g. "for small local model", "for legacy API").
+  5. Worked example = one REAL run with real values, plus "what can go wrong" from real failures.
+  6. Comparison table only if there is a stock/default baseline (framework, vendor default,
+     previous version). Columns: Area | Standard | This setup | Why we changed it.
+  7. Delete any section that doesn't apply. Keep sections in this order.
+-->
+<style>
+:root {
+  --bg: #eef1f2; --panel: #f9fbfb; --zone: #e2e7e9;
+  --fg: #1c2427; --muted: #5b676c; --line: #c3ccd0;
+  --core: #136f6a;  --core-soft: #d9ecea;   /* the main runtime / framework */
+  --heat: #b8620b;  --heat-soft: #f6e6d4;   /* compute, hardware, heavy infra */
+  --out: #4b5aa8;   --out-soft: #e2e5f4;    /* outside the boundary */
+  --ok: #2f7d3b;    --ok-soft: #dcefdc;
+  --warn: #8a6a00;  --warn-soft: #f4ecc9;
+  --offc: #7a7f82;  --off-soft: #e6e8e9;
+  --plan: #6b4fa0;  --plan-soft: #ebe4f5;
+  --display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --body: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121719; --panel: #1b2225; --zone: #171e20; --fg: #e3e9eb; --muted: #9aa7ac; --line: #2f3a3e;
+  --core: #5cc2b9; --core-soft: #163533; --heat: #e8a356; --heat-soft: #3a2a17;
+  --out: #9aa8ec; --out-soft: #222844; --ok: #7ccf86; --ok-soft: #1c3320; --warn: #e2c35a; --warn-soft: #362e12;
+  --offc: #9aa1a4; --off-soft: #262c2e; --plan: #b9a1e6; --plan-soft: #2c2440; color-scheme: dark } }
+
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 16px 56px; display: grid; gap: 22px; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.7rem, 3.4vw, 2.5rem); font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 1.15rem; font-weight: 800; }
+h3 { font-size: 0.98rem; font-weight: 600; }
+p { margin: 0; }
+.lede { color: var(--muted); max-width: 70ch; }
+.mono { font-family: var(--mono); font-size: 0.8rem; }
+code { font-family: var(--mono); font-size: 0.85em; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 0.85rem; color: var(--muted); }
+.chip { display: inline-block; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.04em; text-transform: uppercase; padding: 1px 7px; border-radius: 3px; white-space: nowrap; }
+.c-live { background: var(--ok-soft); color: var(--ok); }
+.c-part { background: var(--warn-soft); color: var(--warn); }
+.c-off  { background: var(--off-soft); color: var(--offc); }
+.c-plan { background: var(--plan-soft); color: var(--plan); }
+
+.zone { border: 1.5px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 12px; background: var(--zone); min-width: 0; }
+.zone > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.zone > header .as { font-family: var(--mono); font-size: 0.78rem; color: var(--muted); }
+.zone.outside { border-style: dashed; border-color: var(--out); background: transparent; }
+.zone.outside > header h2 { color: var(--out); }
+.zone.core { border-color: var(--core); background: var(--core-soft); }
+.zone.core > header h2 { color: var(--core); }
+.zone.sub { background: var(--panel); border-width: 1px; }
+.zone.sub > header h3 { color: var(--core); text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.78rem; }
+.zone.sub.plain > header h3 { color: var(--fg); }
+.zone.plan { border-style: dashed; border-color: var(--plan); background: transparent; }
+.zone.plan > header h2 { color: var(--plan); }
+
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.split { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.t { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.t .top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.t .as { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.t p { font-size: 0.9rem; }
+.t .where { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+.t.heat { border-color: var(--heat); background: var(--heat-soft); } .t.heat .as { color: var(--heat); }
+.t.out { border-color: var(--out); background: var(--out-soft); } .t.out .as { color: var(--out); }
+.t.off { opacity: 0.75; border-style: dashed; }
+.t.coming { border: 1.5px dashed var(--plan); background: transparent; } .t.coming .as { color: var(--plan); }
+
+.tools { display: flex; flex-wrap: wrap; gap: 6px; }
+.tool { font-size: 0.83rem; border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 3px 8px; }
+.tool b { font-weight: 600; }
+.tool.off { border-style: dashed; color: var(--muted); }
+
+.flow { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: step; }
+.flow li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 1fr; gap: 10px; align-items: start; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px 12px; }
+.flow li::before { content: counter(step); font-family: var(--mono); font-weight: 500; color: var(--core); font-size: 1rem; line-height: 1.45; }
+.flow li p { font-size: 0.92rem; }
+
+.bound { display: grid; gap: 6px; }
+.bound div { display: grid; grid-template-columns: minmax(130px, 200px) 1fr; gap: 10px; font-size: 0.9rem; border-top: 1px solid var(--line); padding-top: 6px; }
+.bound div b { font-weight: 600; }
+@media (max-width: 520px) { .bound div { grid-template-columns: 1fr; gap: 2px; } }
+footer { color: var(--muted); font-size: 0.82rem; }
+
+.cmpwrap { overflow-x: auto; }
+.cmp { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 0.88rem; background: var(--panel); }
+.cmp th, .cmp td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.cmp th { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--zone); }
+.cmp td:first-child { font-weight: 600; white-space: nowrap; }
+.cmp td:nth-child(3) { color: var(--core); }
+
+.flowlegend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.82rem; color: var(--muted); align-items: center; }
+.k { display: inline-block; font-family: var(--mono); font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 6px; border-radius: 3px; border: 1px solid currentColor; white-space: nowrap; }
+.k-hook { color: var(--core); } .k-tool { color: var(--heat); } .k-cmd { color: var(--out); } .k-script { color: var(--plan); } .k-step { color: var(--muted); }
+.why { display: inline-block; font-family: var(--mono); font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 3px; white-space: nowrap; }
+.why-d { background: var(--off-soft); color: var(--offc); } .why-w { background: var(--warn-soft); color: var(--warn); }
+.lanes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: start; }
+.lane { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 12px 4px; min-width: 0; }
+.lane > h3 { font-size: 0.95rem; margin-bottom: 4px; }
+.lane > .sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps > li { position: relative; padding: 0 0 14px 22px; min-width: 0; }
+.steps > li::before { content: ""; position: absolute; left: 6px; top: 6px; bottom: -6px; width: 2px; background: var(--line); }
+.steps > li:last-child::before { display: none; }
+.steps > li::after { content: ""; position: absolute; left: 1px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--panel); border: 2px solid var(--muted); }
+.steps > li.s-hook::after { border-color: var(--core); background: var(--core-soft); }
+.steps > li.s-tool::after { border-color: var(--heat); background: var(--heat-soft); }
+.steps > li.s-cmd::after { border-color: var(--out); background: var(--out-soft); }
+.steps > li.s-script::after { border-color: var(--plan); background: var(--plan-soft); }
+.st-head { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.st-when { font-family: var(--mono); font-size: 0.74rem; color: var(--muted); }
+.st-name { font-weight: 600; font-size: 0.9rem; }
+.st-body { font-size: 0.86rem; margin-top: 2px; }
+.side { border-left: 2px dashed var(--line); margin: 0 0 12px 6px; padding: 2px 0 2px 14px; font-size: 0.84rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 1. HEADER: what this is, scope, as-of date / build step, status legend -->
+  <header style="display:grid;gap:8px">
+    <h1>{{System name}} Architecture</h1>
+    <p class="lede">{{One-line description: the system as built, component by component — what each part does, where it runs and where it is configured.}} {{If there is a comparison: "The second half compares it with {{baseline}}."}} Status as of {{date}}, {{build step / version}}.</p>
+    <div class="legend">
+      <span><span class="chip c-live">live</span> running and verified</span>
+      <span><span class="chip c-part">partly</span> running, not fully verified</span>
+      <span><span class="chip c-off">off</span> switched off on purpose</span>
+      <span><span class="chip c-plan">coming</span> later build step</span>
+    </div>
+  </header>
+
+  <!-- 2. OUTSIDE THE BOUNDARY: third-party services, APIs, cloud. Header says what crossing means. -->
+  <section class="zone outside" aria-label="External services">
+    <header><h2>External services</h2><span class="as">{{anything sent here leaves the {{machine / VPC / company}}}}</span></header>
+    <div class="grid">
+      <div class="t out"><div class="top"><span class="as">{{Role, e.g. Chat channel}}</span><span class="chip c-live">live</span></div><h3>{{Service name}}</h3><p>{{What it carries / does, and the guardrail on it (allowlist, quota, cap).}}</p></div>
+      <div class="t out"><div class="top"><span class="as">{{Role}}</span><span class="chip c-off">off</span></div><h3>{{Service name}}</h3><p>{{Why it is off and when it is used.}}</p></div>
+    </div>
+  </section>
+
+  <!-- 3. THE HOST: where everything else runs. Nest zones by where things RUN. -->
+  <section class="zone" aria-label="Host">
+    <header><h2>{{Host, e.g. Local PC (Windows 11) / Kubernetes cluster / Vercel}}</h2><span class="as">everything below runs here</span></header>
+
+    <!-- 3a. Infra / compute cards (use .heat) -->
+    <div class="grid wide">
+      <div class="t heat"><div class="top"><span class="as">{{Hardware / Model server / DB server}}</span><span class="chip c-live">live</span></div><h3>{{Name + version}}</h3><p>{{Concrete numbers: port, memory, limits, idle/timeout behaviour.}}</p><span class="where">{{scripts/start.sh · config path}}</span></div>
+    </div>
+
+    <!-- 3b. THE CORE RUNTIME / FRAMEWORK the setup is built on -->
+    <section class="zone core" aria-label="Core runtime">
+      <header><h2>{{Framework / runtime name + version}}</h2><span class="as">{{install path · one-line role}}</span></header>
+
+      <div class="split">
+        <section class="zone sub" aria-label="Interfaces">
+          <header><h3>Interfaces and control</h3></header>
+          <div class="grid">
+            <div class="t"><div class="top"><span class="as">{{Entry point}}</span><span class="chip c-live">live</span></div><h3>{{Name}}</h3><p>{{How requests come in.}}</p><span class="where">{{where}}</span></div>
+            <div class="t"><div class="top"><span class="as">Policy</span><span class="chip c-live">live</span></div><h3>{{Auth / approvals / rate limits}}</h3><p>{{Rule + what happens on timeout or failure (fails open or closed).}}</p><span class="where">{{where}}</span></div>
+          </div>
+        </section>
+        <section class="zone sub" aria-label="Core">
+          <header><h3>Core</h3></header>
+          <div class="grid">
+            <div class="t"><div class="top"><span class="as">{{Main loop / service}}</span><span class="chip c-live">live</span></div><h3>{{Name}}</h3><p>{{What it does each cycle.}}</p></div>
+            <div class="t"><div class="top"><span class="as">{{Store}}</span><span class="chip c-part">partly</span></div><h3>{{Name}}</h3><p>{{What is stored and who reads it.}}</p><span class="where">{{where}}</span></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- 3c. Capabilities / feature groups (repeat per group) -->
+      <section class="zone sub" aria-label="Capabilities">
+        <header><h3>{{Feature group (build step N)}}</h3></header>
+        <div class="grid">
+          <div class="t"><div class="top"><span class="as">{{Type}}</span><span class="chip c-live">live</span></div><h3>{{Name}}</h3><p>{{What + how it was verified.}}</p><span class="where">{{where}}</span></div>
+        </div>
+      </section>
+
+      <!-- 3d. What's switched on / off (tools, features, flags, permissions) -->
+      <section class="zone sub" aria-label="Enabled">
+        <header><h3>{{Tools / features enabled for {{channel}}}}</h3></header>
+        <div class="tools">
+          <span class="tool"><b>{{name}}</b>: {{note}}</span>
+          <span class="tool off"><b>{{name}}</b>, <b>{{name}}</b>: off</span>
+        </div>
+        <p class="mono" style="color:var(--muted)">{{Scope differences, e.g. "Scheduled jobs: A + B only."}}</p>
+      </section>
+
+      <!-- 3e. Automation, hooks, middleware -->
+      <section class="zone sub" aria-label="Automation and hooks">
+        <header><h3>Automation and hooks</h3></header>
+        <div class="grid">
+          <div class="t"><div class="top"><span class="as">{{Hook point, e.g. pre_tool_call / middleware}}</span><span class="chip c-live">live</span></div><h3>{{Name}}</h3><p>{{What it intercepts and changes.}}</p><span class="where">{{where}}</span></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- 3f. Our own code + data stores, outside the core framework -->
+    <div class="split">
+      <section class="zone sub plain" aria-label="Our code">
+        <header><h3>{{Our code (repo name)}}</h3></header>
+        <div class="grid">
+          <div class="t"><div class="top"><span class="as">{{Type}}</span><span class="chip c-live">live</span></div><h3>{{file}}</h3><p>{{What it does.}}</p><span class="where">{{path}}</span></div>
+        </div>
+      </section>
+      <section class="zone sub plain" aria-label="Data">
+        <header><h3>{{Data / config store (path)}}</h3></header>
+        <div class="grid">
+          <div class="t"><div class="top"><span class="as">{{Config / Logs / Queue / Table}}</span><span class="chip c-live">live</span></div><h3>{{file or table}}</h3><p>{{What's in it, who writes, who reads.}}</p></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 3g. Adjacent projects + what's coming -->
+    <div class="split">
+      <div class="t off"><div class="top"><span class="as">Separate project</span><span class="chip c-live">running</span></div><h3>{{Name}}</h3><p>{{Relationship and the rule between them.}}</p><span class="where">{{path}}</span></div>
+      <section class="zone plan" aria-label="Coming">
+        <header><h2>Coming next</h2></header>
+        <div class="grid">
+          <div class="t coming"><div class="top"><span class="as">Step {{N}}</span><span class="chip c-plan">coming</span></div><h3>{{Name}}</h3><p>{{One line.}}</p></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- 4. LANES: when each piece runs. One lane per trigger. -->
+  <section class="zone" aria-label="When each piece runs">
+    <header><h2>{{Hooks, plugins and scripts}}: when each one runs</h2><span class="as">turn order, left lane first</span></header>
+    <p style="font-size:0.9rem;max-width:80ch">{{Define the terms used: what a plugin / hook / script is in this system.}} Badges: “by design” = needed regardless; “workaround” = compensates for {{the specific limitation}}.</p>
+    <div class="flowlegend"><span><span class="k k-hook">hook</span> runs automatically at a checkpoint</span><span><span class="k k-tool">tool</span> the {{model / service}} chooses to call it</span><span><span class="k k-cmd">cmd</span> you type it</span><span><span class="k k-script">script</span> our pre-run code</span><span><span class="k k-step">step</span> built-in step</span><span><span class="why why-d">by design</span></span><span><span class="why why-w">{{workaround label}}</span></span></div>
+    <div class="lanes">
+      <div class="lane"><h3>{{Trigger 1, e.g. Your message}}</h3><p class="sub">{{Scope of the lane.}}</p><ol class="steps">
+        <li class="s-step"><div class="st-head"><span class="k k-step">step</span><span class="st-when">{{when}}</span></div><div class="st-name">{{name}}</div><div class="st-body">{{what happens}}</div></li>
+        <li class="s-hook"><div class="st-head"><span class="k k-hook">hook</span><span class="st-when">{{hook point}}</span><span class="why why-d">by design</span></div><div class="st-name">{{name}}</div><div class="st-body">{{what it does}}</div></li>
+        <li class="s-tool"><div class="st-head"><span class="k k-tool">tool</span><span class="st-when">{{when}}</span><span class="why why-w">{{workaround label}}</span></div><div class="st-name">{{name}}</div><div class="st-body">{{what it does}}</div></li>
+      </ol></div>
+      <div class="lane"><h3>{{Trigger 2, e.g. A scheduled job}}</h3><p class="sub">{{Who starts it.}}</p><ol class="steps">
+        <li class="s-script"><div class="st-head"><span class="k k-script">script</span><span class="st-when">{{when}}</span></div><div class="st-name">{{name}}</div><div class="st-body">{{skip / queue / proceed rules}}</div></li>
+      </ol>
+        <p class="side">{{Side note: retries, catch-up, special runs.}}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. WORKED EXAMPLE: one REAL run, real values, real failure modes -->
+  <section class="zone" aria-label="Worked example">
+    <header><h2>Example: {{input}} → {{outcome}}</h2><span class="as">{{component · one run}}</span></header>
+    <p style="font-size:0.9rem;max-width:80ch">{{One real run, using the same tags as the lanes. Call out what the model/user decides vs what code enforces.}}</p>
+    <div class="lanes">
+      <div class="lane"><h3>{{Lane title}}</h3><p class="sub">From {{start}} to {{end}}.</p><ol class="steps">
+        <li class="s-step"><div class="st-head"><span class="k k-step">step</span><span class="st-when">{{when}}</span></div><div class="st-name">{{name}}</div><div class="st-body">{{what happens, incl. gotchas}}</div></li>
+      </ol></div>
+      <div class="lane"><h3>The example</h3><p class="sub">Real run, {{date}}, from {{channel}}.</p>
+        <div class="bound">
+          <div><b>{{Input}}</b><span>{{value}}</span></div>
+          <div><b>{{Result}}</b><span><b>{{value}}</b>: {{why this value and not the others}}</span></div>
+        </div>
+        <h3 style="margin-top:12px">What can go wrong</h3>
+        <div class="bound">
+          <div><b>{{Failure}}</b><span>{{Symptom → fix.}}</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. INPUT ANATOMY: what gets assembled when {{X}} fires, and where to edit each part -->
+  <section class="zone" aria-label="Input anatomy">
+    <header><h2>What {{the model / the service}} receives when {{X}} fires</h2><span class="as">assembled by {{component}}</span></header>
+    <div class="grid wide">
+      <div class="t"><div class="top"><span class="as">1 · {{part}}</span></div><h3>{{name}}</h3><p>{{what it contributes}}</p><span class="where">edit {{path}}, then {{apply step}}</span></div>
+      <div class="t"><div class="top"><span class="as">always</span></div><h3>{{name}}</h3><p>{{added every time}}</p></div>
+    </div>
+  </section>
+
+  <!-- 7. KEY SEQUENCE: the most important recurring flow as a numbered timeline -->
+  <section class="zone" aria-label="Key sequence">
+    <header><h2>{{Key flow}} sequence</h2></header>
+    <ol class="flow">
+      <li><p><b>{{time / trigger}}</b>: {{step}}</p></li>
+      <li><p>{{step, incl. the off-path: what happens if X is unavailable}}</p></li>
+    </ol>
+  </section>
+
+  <!-- 8. BASELINE VS THIS SETUP (only if a stock baseline exists) -->
+  <section class="zone core" aria-label="Comparison">
+    <header><h2>{{Standard baseline}} vs this setup</h2><span class="as">standard = {{definition of baseline}}</span></header>
+    <div class="cmpwrap">
+      <table class="cmp">
+        <thead><tr><th>Area</th><th>Standard</th><th>This setup</th><th>Why we changed it</th></tr></thead>
+        <tbody>
+          <tr><td>{{Area}}</td><td>{{default}}</td><td>{{ours}}</td><td>{{reason}}</td></tr>
+          <tr><td>Cost</td><td>{{}}</td><td>{{}}</td><td>{{}}</td></tr>
+          <tr><td>Quality</td><td>{{}}</td><td>{{honest trade-off}}</td><td>{{}}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 9. EGRESS: what leaves the boundary, per destination -->
+  <section class="zone" aria-label="What leaves the boundary">
+    <header><h2>What leaves the {{machine / VPC / company}}</h2></header>
+    <div class="bound">
+      <div><b>{{Destination}}</b><span>{{Exactly what goes there, and what never does.}}</span></div>
+    </div>
+  </section>
+
+  <!-- 10. QUESTIONS TO ASK AI CODER: gaps, "partly" items, risks — phrased as prompts you can paste -->
+  <section class="zone" aria-label="Questions to ask AI coder">
+    <header><h2>Questions to ask AI coder</h2><span class="as">paste-ready, one per open item</span></header>
+    <div class="bound">
+      <div><b>{{Component / "partly" item}}</b><span>“{{e.g. Show me a log line proving X fired on a real run, or tell me why it hasn't.}}”</span></div>
+      <div><b>{{Risk / workaround}}</b><span>“{{e.g. What breaks if Y is unavailable, and is that failure visible to me?}}”</span></div>
+    </div>
+  </section>
+
+  <!-- 11. FOOTER: provenance -->
+  <footer>Built from {{the live config / repo @ commit}} on {{date}}. Source of truth: {{file / doc}}.</footer>
+</div>
+</body>
+</html>

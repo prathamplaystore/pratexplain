@@ -1,0 +1,9 @@
+{
+  "name": "pratexplain",
+  "version": "1.0.0",
+  "description": "Turns a codebase or PRD into one self-contained local HTML architecture report for a PM: C4 diagrams, sequence diagrams, ERD, state diagrams, as-built map and Questions to ask AI coder.",
+  "author": { "name": "prathamplaystore" },
+  "homepage": "https://github.com/prathamplaystore/pratexplain",
+  "license": "MIT",
+  "skills": ["./"]
+}

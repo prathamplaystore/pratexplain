@@ -1,0 +1,111 @@
+<!--
+  DIAGRAM ADD-ON for pratexplain reports.
+  Use with templates/prat-explainer.html (same CSS variables).
+  Reports are built by scripts/assemble.py, which inlines this file's <style> and everything
+  from <dialog class="zoom"> to the end. The snippets below document the markup it produces.
+  1. Paste the <style> block into the report <head>, after the prat-explainer styles.
+  2. Paste the <nav> right after <div class="wrap"> + header; one link per section id.
+  3. Use the <section class="zone diagram"> snippet once per diagram.
+  4. Paste the <dialog> and <script type="module"> just before </body>.
+-->
+
+<style>
+.toc { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; font-size: 0.82rem; }
+.toc a { color: var(--core); text-decoration: none; white-space: nowrap; }
+.toc a:hover { text-decoration: underline; }
+.part { font-family: var(--mono); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-top: 10px; }
+.diagram .canvas { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow-x: auto; cursor: zoom-in; }
+.diagram .canvas .mermaid { display: flex; justify-content: center; margin: 0; }
+.diagram .canvas svg { max-width: 100%; height: auto; }
+.explain { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.explain > div { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 0.9rem; }
+.explain h3 { font-size: 0.74rem; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+.explain ul { margin: 0; padding-left: 18px; }
+.explain .ask li { margin-bottom: 4px; }
+.sources { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); overflow-wrap: anywhere; }
+.colors { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.82rem; color: var(--muted); }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; vertical-align: -1px; margin-right: 4px; }
+.tbl { border-collapse: collapse; width: 100%; font-size: 0.88rem; background: var(--panel); }
+.tbl th, .tbl td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+.tbl th { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); background: var(--zone); }
+dialog.zoom { width: 96vw; height: 92vh; max-width: none; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--fg); padding: 16px; }
+dialog.zoom::backdrop { background: rgb(0 0 0 / 0.5); }
+dialog.zoom .body { width: 100%; height: calc(100% - 32px); overflow: auto; }
+dialog.zoom svg { width: 100%; height: auto; min-width: 900px; }
+dialog.zoom button { float: right; font: inherit; background: var(--zone); border: 1px solid var(--line); border-radius: 5px; padding: 2px 10px; cursor: pointer; color: var(--fg); }
+</style>
+
+<!-- NAV (after header) -->
+<nav class="toc" aria-label="Sections">
+  <a href="#map">Map</a><a href="#l1">Context</a><a href="#l2">Containers</a><a href="#l3">Components</a>
+  <a href="#seq-1">{{Journey 1}}</a><a href="#erd">Data</a><a href="#state">Lifecycle</a>
+  <a href="#features">Feature → code</a><a href="#risks">Risks</a><a href="#questions">Open questions</a><a href="#glossary">Glossary</a>
+</nav>
+
+<!-- COLOUR LEGEND: assemble.py puts one inside EVERY diagram section, showing only the keys that diagram uses -->
+<div class="colors">
+  <span><span class="sw" style="background:#e2e5f4;border-color:#4b5aa8"></span>Frontend</span>
+  <span><span class="sw" style="background:#dcefdc;border-color:#2f7d3b"></span>Backend</span>
+  <span><span class="sw" style="background:#f6e6d4;border-color:#b8620b"></span>Data</span>
+  <span><span class="sw" style="background:#e6e8e9;border-color:#7a7f82"></span>External</span>
+  <span><span class="sw" style="background:#d9ecea;border-color:#136f6a"></span>People</span>
+  <span><span class="sw" style="border-color:#7a7f82;border-style:dashed"></span>Inferred</span>
+  <span><span class="sw" style="background:#ebe4f5;border-color:#6b4fa0;border-style:dashed"></span>Planned (from PRD, not built)</span>
+</div>
+
+<!-- DIAGRAM SECTION (repeat per view) -->
+<section class="zone diagram" id="{{l2}}" aria-label="{{Container diagram}}">
+  <header><h2>{{Containers: the FE / BE / DB split}}</h2><span class="as">{{C4 L2}}</span></header>
+  <div class="canvas"><pre class="mermaid">
+{{mermaid source}}
+  </pre></div>
+  <div class="explain">
+    <div><h3>What this shows</h3><p>{{2 lines}}</p></div>
+    <div><h3>Why it matters</h3><p>{{risk / cost / decision}}</p></div>
+    <div class="ask"><h3>Questions to ask AI coder</h3><ul><li>“{{paste-ready prompt}}”</li></ul></div>
+  </div>
+  <p class="sources">Sources: {{file paths}}</p>
+</section>
+
+<!-- TABLE SECTION (Feature → code, Risks, Glossary, Open questions) -->
+<section class="zone" id="{{features}}" aria-label="{{Feature to code map}}">
+  <header><h2>{{Feature → code map}}</h2></header>
+  <div class="cmpwrap"><table class="tbl">
+    <thead><tr><th>{{Feature}}</th><th>{{Where}}</th><th>{{Notes}}</th></tr></thead>
+    <tbody><tr><td>{{}}</td><td><code>{{}}</code></td><td>{{}}</td></tr></tbody>
+  </table></div>
+</section>
+
+<!-- BEFORE </body> -->
+<dialog class="zoom" id="zoom"><button type="button" onclick="this.closest('dialog').close()">Close</button><div class="body"></div></dialog>
+<script type="module">
+let mermaid;
+try {
+  ({ default: mermaid } = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs"));
+} catch (err) {
+  document.body.dataset.mermaid = "offline";
+  const note = document.createElement("div");
+  note.className = "warnbar";
+  note.textContent = "Mermaid CDN could not be loaded (offline?). Showing raw diagram source; reopen with internet to render.";
+  document.querySelector(".wrap header")?.append(note);
+}
+if (mermaid) {
+  try {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: false, securityLevel: "antiscript", theme: dark ? "dark" : "neutral",
+      fontFamily: "Archivo, system-ui, sans-serif", flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false, nodeSpacing: 40, rankSpacing: 55 },
+      sequence: { useMaxWidth: false }, er: { useMaxWidth: false }, state: { useMaxWidth: false },
+      themeVariables: { fontSize: "16px" } });
+    if (document.fonts && document.fonts.ready) { await document.fonts.ready; }
+    await mermaid.run({ querySelector: "pre.mermaid" });
+    document.body.dataset.mermaid = "done";
+  } catch (err) {
+    document.body.dataset.mermaid = "render-error";
+  }
+}
+const dlg = document.getElementById("zoom");
+document.querySelectorAll(".diagram .canvas").forEach(c => c.addEventListener("click", () => {
+  const svg = c.querySelector("svg"); if (!svg) return;
+  const body = dlg.querySelector(".body"); body.innerHTML = ""; body.append(svg.cloneNode(true)); dlg.showModal();
+}));
+</script>
