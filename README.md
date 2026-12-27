@@ -11,7 +11,31 @@ Turns any codebase, setup, or PRD into **one self-contained local HTML architect
 Reports stay local in `docs/architecture/YYYY-MM-DD/` and are never published or deployed.
 
 ![Sample pratexplain HTML report generated from a fictional demo app](assets/sample-report.png)
-*Sample report from a fictional billing app (`Pulse Billing`), showing colour-coded layers, planned PRD scope (dashed purple), click-to-zoom Mermaid diagrams, and PM narrative.*
+*Sample report from a fictional web app (`Pulse Billing`), showing colour-coded FE/BE/DB/External layers, planned PRD scope (dashed purple), click-to-zoom Mermaid diagrams, and PM narrative.*
+
+## Real-repo example
+
+Views below were generated verbatim by `/pratexplain deep` on a real ~2,000-LOC Python CLI repository (`photo-dedupe`, 17 source files + spec):
+
+### C4 L2 — Containers
+![C4 L2 Containers diagram from a real Deep run](assets/example-l2-containers.png)
+
+### As-built Map (nested boundaries + status chips + planned scope)
+![As-built map from a real Deep run](assets/example-map.png)
+
+### Sequence Diagram (colour-banded layers + failure branch)
+![Sequence diagram from a real Deep run](assets/example-sequence.png)
+
+<details>
+<summary>More views from the same Deep report: C4 L3 Components &amp; Data Model (ERD)</summary>
+
+#### C4 L3 — Components
+![C4 L3 Components diagram from a real Deep run](assets/example-l3-components.png)
+
+#### Data Model — ERD
+![ERD from a real Deep run](assets/example-erd.png)
+
+</details>
 
 ## Works in
 
@@ -114,7 +138,7 @@ pratexplain/
 │   ├── prat-explainer.html    # Base CSS template (used by assemble.py)
 │   └── diagram-addon.html     # Diagram CSS, zoom modal & Mermaid loader
 ├── .claude-plugin/            # Claude Code plugin & marketplace manifests
-└── assets/sample-report.png   # Demo report screenshot
+└── assets/                    # Demo & real-repo report screenshots
 ```
 
 ## License
